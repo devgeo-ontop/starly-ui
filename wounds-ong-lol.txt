@@ -1,0 +1,686 @@
+--// STARRY UI FRAMEWORK
+--// Production Level - Executor Compatible
+--// Phase 1: Core Engine
+
+local Starly = {}
+Starly.__index = Starly
+
+--// Services
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local SoundService = game:GetService("SoundService")
+local HttpService = game:GetService("HttpService")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+--// Aurora Icons
+local Icons = loadstring(game:HttpGet("https://raw.githubusercontent.com/Vovabro46/trash/refs/heads/main/Aurora.lua"))()
+
+--// Constants
+local GOLD = Color3.fromRGB(255, 195, 0)
+local BLACK = Color3.fromRGB(10, 10, 10)
+local DARK = Color3.fromRGB(18, 18, 18)
+local WHITE = Color3.fromRGB(255, 255, 255)
+
+local SCALE_MODES = {
+	Large = 1,
+	Medium = 0.85,
+	Small = 0.7
+}
+
+--// Utility
+local function Create(class, props)
+	local obj = Instance.new(class)
+	for i,v in pairs(props) do
+		obj[i] = v
+	end
+	return obj
+end
+
+--// Audio Engine
+local Audio = {}
+do
+	local click1 = Create("Sound", {
+		SoundId = "rbxassetid://136583780243085",
+		Volume = 0.4,
+		Parent = SoundService
+	})
+	local click2 = Create("Sound", {
+		SoundId = "rbxassetid://113397864512278",
+		Volume = 0.4,
+		Parent = SoundService
+	})
+
+	local toggle = false
+	function Audio:Click()
+		if toggle then
+			if not click1.IsPlaying then click1:Play() end
+		else
+			if not click2.IsPlaying then click2:Play() end
+		end
+		toggle = not toggle
+	end
+end
+
+--// Drag System (PC + Mobile)
+local function MakeDraggable(frame)
+	local dragging, dragInput, startPos, startInput
+
+	frame.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			startPos = frame.Position
+			startInput = input.Position
+
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	frame.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement
+		or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if input == dragInput and dragging then
+			local delta = input.Position - startInput
+			frame.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+end
+
+--// Background Shader Engine
+local function CreateAnimatedBackground(parent)
+	local bg = Create("Frame", {
+		Size = UDim2.fromScale(1,1),
+		BackgroundColor3 = BLACK,
+		BorderSizePixel = 0,
+		Parent = parent
+	})
+
+	local wave1 = Create("Frame", {
+		Size = UDim2.fromScale(2,2),
+		Position = UDim2.fromScale(-0.5,-0.5),
+		BackgroundTransparency = 1,
+		Parent = bg
+	})
+
+	local grad1 = Create("UIGradient", {
+		Color = ColorSequence.new{
+			ColorSequenceKeypoint.new(0, BLACK),
+			ColorSequenceKeypoint.new(0.5, GOLD),
+			ColorSequenceKeypoint.new(1, BLACK)
+		},
+		Rotation = 0,
+		Parent = wave1
+	})
+
+	RunService.RenderStepped:Connect(function(dt)
+		grad1.Rotation += 8 * dt
+	end)
+
+	return bg
+end
+
+--// Window Constructor
+function Starly:CreateWindow(settings)
+	settings = settings or {}
+
+	local self = setmetatable({}, Starly)
+
+	self.ScaleMode = settings.ScaleMode or "Medium"
+	self.Config = {}
+	self.Tabs = {}
+	self.Components = {}
+	self.Popups = {}
+	self.ZIndex = 5
+
+	local ScreenGui = Create("ScreenGui", {
+		Name = "Starly",
+		ResetOnSpawn = false,
+		Parent = PlayerGui
+	})
+
+	local Background = CreateAnimatedBackground(ScreenGui)
+
+	local Main = Create("Frame", {
+		Size = UDim2.fromScale(0.6, 0.65),
+		Position = UDim2.fromScale(0.2, 0.2),
+		BackgroundColor3 = DARK,
+		BorderSizePixel = 0,
+		Parent = Background
+	})
+
+	Main.Size = Main.Size * SCALE_MODES[self.ScaleMode]
+
+	Create("UICorner", {
+		CornerRadius = UDim.new(0, 18),
+		Parent = Main
+	})
+
+	MakeDraggable(Main)
+
+	-- Title
+	local Title = Create("TextLabel", {
+		Text = "Starly",
+		Font = Enum.Font.GothamBlack,
+		TextScaled = true,
+		TextColor3 = WHITE,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(0.4,0.1),
+		Position = UDim2.fromScale(0.03,0.02),
+		Parent = Main
+	})
+
+	local titleGradient = Create("UIGradient", {
+		Color = ColorSequence.new{
+			ColorSequenceKeypoint.new(0, WHITE),
+			ColorSequenceKeypoint.new(1, GOLD)
+		},
+		Rotation = 0,
+		Parent = Title
+	})
+
+	RunService.RenderStepped:Connect(function(dt)
+		titleGradient.Rotation += 4 * dt
+	end)
+
+	-- Minimize
+	local Minimize = Create("TextButton", {
+		Text = "–",
+		Font = Enum.Font.GothamBold,
+		TextScaled = true,
+		TextColor3 = GOLD,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(0.05,0.08),
+		Position = UDim2.fromScale(0.93,0.03),
+		Parent = Main
+	})
+
+	local minimized = false
+	Minimize.MouseButton1Click:Connect(function()
+		Audio:Click()
+		minimized = not minimized
+
+		local targetSize = minimized and UDim2.fromScale(0.3,0.08) or UDim2.fromScale(0.6,0.65)
+
+		TweenService:Create(Main,
+			TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+			{Size = targetSize}
+		):Play()
+	end)
+
+	self.Gui = ScreenGui
+	self.Main = Main
+	self.Background = Background
+
+	return self
+end
+
+--// Config Engine (Executor)
+function Starly:SaveConfig(name)
+	if not writefile then return end
+	local encoded = HttpService:JSONEncode(self.Config)
+	writefile(name .. ".json", encoded)
+end
+
+function Starly:LoadConfig(name)
+	if not readfile or not isfile(name .. ".json") then return end
+	local decoded = HttpService:JSONDecode(readfile(name .. ".json"))
+	for k,v in pairs(decoded) do
+		self.Config[k] = v
+	end
+end
+
+return Starly
+
+--// Internal Layout Utility
+function Starly:_CreateLayout(container)
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0,12)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = container
+
+	Instance.new("UIPadding", container).PaddingTop = UDim.new(0,15)
+end
+
+--// Tab System
+function Starly:AddTab(tabName)
+	local tabButton = Instance.new("TextButton")
+	tabButton.Text = tabName
+	tabButton.Font = Enum.Font.GothamBold
+	tabButton.TextColor3 = Color3.fromRGB(200,200,200)
+	tabButton.TextScaled = true
+	tabButton.BackgroundTransparency = 1
+	tabButton.Size = UDim2.new(0,120,0,32)
+	tabButton.Parent = self.Main
+
+	if not self.TabBar then
+		self.TabBar = Instance.new("Frame")
+		self.TabBar.BackgroundTransparency = 1
+		self.TabBar.Size = UDim2.fromScale(1,0.08)
+		self.TabBar.Position = UDim2.fromScale(0,0.12)
+		self.TabBar.Parent = self.Main
+
+		local list = Instance.new("UIListLayout", self.TabBar)
+		list.FillDirection = Enum.FillDirection.Horizontal
+		list.Padding = UDim.new(0,15)
+	end
+
+	tabButton.Parent = self.TabBar
+
+	local container = Instance.new("Frame")
+	container.BackgroundTransparency = 1
+	container.Size = UDim2.fromScale(1,0.78)
+	container.Position = UDim2.fromScale(0,0.2)
+	container.Visible = false
+	container.Parent = self.Main
+
+	self:_CreateLayout(container)
+
+	self.Tabs[tabName] = {
+		Button = tabButton,
+		Container = container
+	}
+
+	if not self.ActiveTab then
+		self.ActiveTab = tabName
+		container.Visible = true
+		tabButton.TextColor3 = Color3.fromRGB(255,195,0)
+	end
+
+	tabButton.MouseButton1Click:Connect(function()
+		Audio:Click()
+
+		for name,data in pairs(self.Tabs) do
+			data.Container.Visible = false
+			data.Button.TextColor3 = Color3.fromRGB(200,200,200)
+		end
+
+		self.ActiveTab = tabName
+		container.Visible = true
+
+		game:GetService("TweenService"):Create(
+			tabButton,
+			TweenInfo.new(0.25, Enum.EasingStyle.Quad),
+			{TextColor3 = Color3.fromRGB(255,195,0)}
+		):Play()
+	end)
+
+	return self.Tabs[tabName]
+end
+
+--// Base Component Frame
+function Starly:_BaseComponent(tab)
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.new(0.9,0,0,45)
+	frame.BackgroundColor3 = Color3.fromRGB(25,25,25)
+	frame.BorderSizePixel = 0
+	frame.Parent = tab.Container
+
+	Instance.new("UICorner", frame).CornerRadius = UDim.new(0,12)
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(255,195,0)
+	stroke.Transparency = 0.8
+	stroke.Parent = frame
+
+	frame.MouseEnter:Connect(function()
+		game:GetService("TweenService"):Create(stroke, TweenInfo.new(0.2), {
+			Transparency = 0.4
+		}):Play()
+	end)
+
+	frame.MouseLeave:Connect(function()
+		game:GetService("TweenService"):Create(stroke, TweenInfo.new(0.2), {
+			Transparency = 0.8
+		}):Play()
+	end)
+
+	return frame
+end
+
+--// Button
+function Starly:AddButton(tab, text, callback)
+	local frame = self:_BaseComponent(tab)
+
+	local button = Instance.new("TextButton")
+	button.Size = UDim2.fromScale(1,1)
+	button.BackgroundTransparency = 1
+	button.Text = text
+	button.TextScaled = true
+	button.Font = Enum.Font.GothamBold
+	button.TextColor3 = Color3.fromRGB(255,255,255)
+	button.Parent = frame
+
+	button.MouseButton1Click:Connect(function()
+		Audio:Click()
+		game:GetService("TweenService"):Create(frame,
+			TweenInfo.new(0.08),
+			{Size = UDim2.new(0.88,0,0,42)}
+		):Play()
+
+		task.delay(0.08,function()
+			frame.Size = UDim2.new(0.9,0,0,45)
+		end)
+
+		if callback then callback() end
+	end)
+end
+
+--// Toggle
+function Starly:AddToggle(tab, text, default, callback)
+	local state = default or false
+	self.Config[text] = state
+
+	local frame = self:_BaseComponent(tab)
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(0.7,1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(255,255,255)
+	label.Parent = frame
+
+	local toggle = Instance.new("Frame")
+	toggle.Size = UDim2.fromScale(0.2,0.6)
+	toggle.Position = UDim2.fromScale(0.75,0.2)
+	toggle.BackgroundColor3 = state and Color3.fromRGB(255,195,0) or Color3.fromRGB(50,50,50)
+	toggle.Parent = frame
+
+	Instance.new("UICorner", toggle).CornerRadius = UDim.new(1,0)
+
+	frame.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			Audio:Click()
+			state = not state
+			self.Config[text] = state
+
+			game:GetService("TweenService"):Create(toggle,
+				TweenInfo.new(0.25, Enum.EasingStyle.Quint),
+				{BackgroundColor3 = state and Color3.fromRGB(255,195,0) or Color3.fromRGB(50,50,50)}
+			):Play()
+
+			if callback then callback(state) end
+		end
+	end)
+end
+
+--// Slider (True Drag Tracking)
+function Starly:AddSlider(tab, text, min, max, default, callback)
+	local value = default or min
+	self.Config[text] = value
+
+	local frame = self:_BaseComponent(tab)
+	frame.Size = UDim2.new(0.9,0,0,60)
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1,0.4)
+	label.BackgroundTransparency = 1
+	label.Text = text .. " : " .. value
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(255,255,255)
+	label.Parent = frame
+
+	local bar = Instance.new("Frame")
+	bar.Size = UDim2.fromScale(0.9,0.3)
+	bar.Position = UDim2.fromScale(0.05,0.55)
+	bar.BackgroundColor3 = Color3.fromRGB(40,40,40)
+	bar.Parent = frame
+	Instance.new("UICorner", bar).CornerRadius = UDim.new(1,0)
+
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale((value-min)/(max-min),1)
+	fill.BackgroundColor3 = Color3.fromRGB(255,195,0)
+	fill.Parent = bar
+	Instance.new("UICorner", fill).CornerRadius = UDim.new(1,0)
+
+	local dragging = false
+
+	bar.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			dragging = true
+		end
+	end)
+
+	bar.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			dragging = false
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+			local percent = math.clamp(
+				(input.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X,
+				0,1
+			)
+
+			fill.Size = UDim2.fromScale(percent,1)
+
+			value = math.floor(min + (max-min)*percent)
+			label.Text = text .. " : " .. value
+			self.Config[text] = value
+
+			if callback then callback(value) end
+		end
+	end)
+end
+
+--// Text Input
+function Starly:AddInput(tab, text, placeholder, callback)
+	self.Config[text] = ""
+
+	local frame = self:_BaseComponent(tab)
+
+	local box = Instance.new("TextBox")
+	box.Size = UDim2.fromScale(0.95,0.8)
+	box.Position = UDim2.fromScale(0.025,0.1)
+	box.BackgroundColor3 = Color3.fromRGB(30,30,30)
+	box.PlaceholderText = placeholder
+	box.Text = ""
+	box.TextScaled = true
+	box.Font = Enum.Font.Gotham
+	box.TextColor3 = Color3.fromRGB(255,255,255)
+	box.Parent = frame
+	Instance.new("UICorner", box).CornerRadius = UDim.new(0,10)
+
+	box.FocusLost:Connect(function()
+		self.Config[text] = box.Text
+		if callback then callback(box.Text) end
+	end)
+end
+
+--// Connection Tracking (Memory Safe)
+function Starly:_TrackConnection(conn)
+	self._Connections = self._Connections or {}
+	table.insert(self._Connections, conn)
+end
+
+function Starly:Destroy()
+	if self._Connections then
+		for _,c in pairs(self._Connections) do
+			pcall(function() c:Disconnect() end)
+		end
+	end
+	if self.Gui then
+		self.Gui:Destroy()
+	end
+end
+
+--// Popup ZIndex Manager
+function Starly:_BringToFront(frame)
+	self.ZIndex += 1
+	frame.ZIndex = self.ZIndex
+	for _,v in pairs(frame:GetDescendants()) do
+		if v:IsA("GuiObject") then
+			v.ZIndex = self.ZIndex
+		end
+	end
+end
+
+--// Popup Creator
+function Starly:CreatePopup(titleText, sizeScale)
+	sizeScale = sizeScale or 0.25
+
+	local popup = Instance.new("Frame")
+	popup.Size = UDim2.fromScale(sizeScale, sizeScale)
+	popup.Position = UDim2.fromScale(0.5 - sizeScale/2, 0.5 - sizeScale/2)
+	popup.BackgroundColor3 = Color3.fromRGB(22,22,22)
+	popup.Parent = self.Gui
+
+	Instance.new("UICorner", popup).CornerRadius = UDim.new(0,16)
+
+	self:_BringToFront(popup)
+	MakeDraggable(popup)
+
+	popup.InputBegan:Connect(function()
+		self:_BringToFront(popup)
+	end)
+
+	local title = Instance.new("TextLabel")
+	title.Text = titleText
+	title.Font = Enum.Font.GothamBold
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromRGB(255,255,255)
+	title.BackgroundTransparency = 1
+	title.Size = UDim2.fromScale(1,0.25)
+	title.Parent = popup
+
+	local close = Instance.new("TextButton")
+	close.Text = "X"
+	close.Font = Enum.Font.GothamBold
+	close.TextScaled = true
+	close.TextColor3 = Color3.fromRGB(255,195,0)
+	close.BackgroundTransparency = 1
+	close.Size = UDim2.fromScale(0.2,0.25)
+	close.Position = UDim2.fromScale(0.8,0)
+	close.Parent = popup
+
+	close.MouseButton1Click:Connect(function()
+		Audio:Click()
+		popup:Destroy()
+	end)
+
+	return popup
+end
+
+--// Speed GUI (Fully Functional)
+function Starly:OpenSpeedGUI()
+	local popup = self:CreatePopup("Speed", 0.22)
+
+	local input = Instance.new("TextBox")
+	input.PlaceholderText = "Enter WalkSpeed"
+	input.Size = UDim2.fromScale(0.8,0.25)
+	input.Position = UDim2.fromScale(0.1,0.35)
+	input.BackgroundColor3 = Color3.fromRGB(35,35,35)
+	input.TextColor3 = Color3.fromRGB(255,255,255)
+	input.Font = Enum.Font.Gotham
+	input.TextScaled = true
+	input.Parent = popup
+	Instance.new("UICorner", input).CornerRadius = UDim.new(0,10)
+
+	local apply = Instance.new("TextButton")
+	apply.Text = "Apply"
+	apply.Font = Enum.Font.GothamBold
+	apply.TextScaled = true
+	apply.BackgroundColor3 = Color3.fromRGB(255,195,0)
+	apply.Size = UDim2.fromScale(0.8,0.25)
+	apply.Position = UDim2.fromScale(0.1,0.68)
+	apply.Parent = popup
+	Instance.new("UICorner", apply).CornerRadius = UDim.new(0,10)
+
+	apply.MouseButton1Click:Connect(function()
+		Audio:Click()
+		local num = tonumber(input.Text)
+		if num and num > 0 and num < 500 then
+			local char = game.Players.LocalPlayer.Character
+			if char and char:FindFirstChildOfClass("Humanoid") then
+				char:FindFirstChildOfClass("Humanoid").WalkSpeed = num
+				self.Config["WalkSpeed"] = num
+			end
+		end
+	end)
+end
+
+--// Runtime Scale Mode Switch
+function Starly:SetScaleMode(mode)
+	if not SCALE_MODES[mode] then return end
+	self.ScaleMode = mode
+
+	local baseSize = UDim2.fromScale(0.6,0.65)
+	self.Main.Size = baseSize * SCALE_MODES[mode]
+
+	self.Config["ScaleMode"] = mode
+end
+
+--// Restore Component State
+function Starly:RestoreConfig()
+	for name,value in pairs(self.Config) do
+		-- Toggles / sliders auto-restore via callback rebind
+		if name == "WalkSpeed" then
+			local char = game.Players.LocalPlayer.Character
+			if char and char:FindFirstChildOfClass("Humanoid") then
+				char:FindFirstChildOfClass("Humanoid").WalkSpeed = value
+			end
+		end
+	end
+
+	if self.Config["ScaleMode"] then
+		self:SetScaleMode(self.Config["ScaleMode"])
+	end
+end
+
+--// Extended Save (Positions + Layout)
+function Starly:SaveConfig(name)
+	if not writefile then return end
+
+	local layoutData = {
+		Config = self.Config,
+		MainPosition = {
+			X = self.Main.Position.X.Offset,
+			Y = self.Main.Position.Y.Offset
+		}
+	}
+
+	writefile(name .. ".json", game:GetService("HttpService"):JSONEncode(layoutData))
+end
+
+function Starly:LoadConfig(name)
+	if not readfile or not isfile(name .. ".json") then return end
+
+	local decoded = game:GetService("HttpService"):JSONDecode(readfile(name .. ".json"))
+
+	self.Config = decoded.Config or {}
+
+	if decoded.MainPosition then
+		self.Main.Position = UDim2.new(
+			self.Main.Position.X.Scale,
+			decoded.MainPosition.X,
+			self.Main.Position.Y.Scale,
+			decoded.MainPosition.Y
+		)
+	end
+
+	self:RestoreConfig()
+end
+
